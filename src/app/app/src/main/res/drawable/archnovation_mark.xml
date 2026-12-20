@@ -1,0 +1,7 @@
+<!-- Original circle positions and fill from public/brand/archnovation-mark.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="21dp"
+    android:viewportWidth="64" android:viewportHeight="42">
+    <path android:fillColor="#e7352a"
+        android:pathData="M1,5a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M14,5a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M27,5a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M40,5a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M1,21a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M14,21a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M27,21a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M40,21a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M53,21a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M1,37a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M14,37a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M27,37a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z M40,37a4,4 0,1 0,8 0a4,4 0,1 0,-8 0Z" />
+</vector>

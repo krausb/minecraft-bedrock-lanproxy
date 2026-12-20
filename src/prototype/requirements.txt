@@ -1,0 +1,2 @@
+cryptography==50.0.2
+aiortc==1.15.0

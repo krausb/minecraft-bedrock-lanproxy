@@ -1,0 +1,6 @@
+.deps/
+.venv/
+__pycache__/
+src/app/.gradle/
+src/app/local.properties
+src/app/**/build/

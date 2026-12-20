@@ -1,0 +1,11 @@
+{
+  "name": "md-to-pdf-local",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "markdown-it": "^14",
+    "mermaid": "^11",
+    "playwright-core": "^1"
+  }
+}

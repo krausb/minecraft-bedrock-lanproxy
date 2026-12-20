@@ -1,0 +1,19 @@
+@page { size: A4; margin: 16mm; }
+:root { color: #1e293b; font: 10.5pt/1.5 "Segoe UI", sans-serif; }
+body { margin: 0; overflow-wrap: break-word; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.2; break-after: avoid; }
+h1 { font-size: 24pt; margin: 0 0 0.7em; }
+h2 { font-size: 16pt; margin-top: 1.4em; }
+h3 { font-size: 12.5pt; }
+p, li { orphans: 3; widows: 3; }
+a { color: #135790; }
+table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+thead { display: table-header-group; background: #eaf0f6; }
+tr, img, pre.mermaid { break-inside: avoid; }
+th, td { border: 1px solid #ccd7e4; padding: 0.45em 0.65em; vertical-align: top; }
+th:first-child, td:first-child { min-width: 7em; }
+blockquote { border-left: 3px solid #94a3b8; margin-left: 0; padding-left: 1em; }
+code, pre { font-family: Consolas, monospace; font-size: 0.92em; }
+pre { background: #eef3f8; padding: 0.75em; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.mermaid { background: white; padding: 0; text-align: center; }
+img, .mermaid svg { max-width: 100%; height: auto; }
