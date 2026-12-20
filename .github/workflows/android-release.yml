@@ -33,7 +33,9 @@ jobs:
           java -ea -cp build/check ProtocolTest
       - name: Build unsigned release
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
           gradle -p src/app :app:assembleRelease --no-daemon
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -54,7 +56,9 @@ jobs:
           name: unsigned-apk
       - name: Check release version
         run: |
-          sdkmanager 'build-tools;35.0.0'
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
+          fi
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 1
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app-release-unsigned.apk > manifest.txt
           grep -F "package: name='de.minecraft.lanproxy' " manifest.txt | grep -F "versionName='${GITHUB_REF_NAME#v}'"
