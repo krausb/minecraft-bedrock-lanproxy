@@ -1,0 +1,7 @@
+<!-- Preserve the mark's 64:42 ratio. Its dots are centered at x=31 in the 64-unit viewport. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/archnovation_mark"
+    android:insetLeft="23.84%"
+    android:insetRight="22.16%"
+    android:insetTop="32.28%"
+    android:insetBottom="32.28%" />

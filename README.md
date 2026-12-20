@@ -24,13 +24,13 @@ Der Android-Dienst läuft mit einer Benachrichtigung im Vordergrund. Du kannst d
 
 ## Was ist getestet?
 
-Stand 20. Dezember 2026 · [Release v1.4](https://github.com/krausb/minecraft-bedrock-lanproxy/releases/tag/v1.4)
+Stand 20. Dezember 2026 · [Release v1.4.1](https://github.com/krausb/minecraft-bedrock-lanproxy/releases/tag/v1.4.1)
 
 | Kombination | Nachweis |
 | --- | --- |
 | Nintendo Switch → Python-Proxy → externer BDS 1.26.71.1 | Erfolgreicher Beitritt über die LAN-Liste mit HTTPS auf Port 443 und Spielprotokoll 2259. Der BDS meldete `Player Spawned`. |
-| Android-App | Im Android-15-Emulator gestartet. Beide vorkonfigurierten Server lieferten Status und Spielerzahlen über HTTPS. |
-| Zwei Welten gleichzeitig | Java-Test prüft getrennte Netzwerk-IDs, Anzeigenamen und Transferziele. Die Anzeige beider Welten auf einer echten Switch ist noch offen. |
+| Android-App | Im Android-15-Emulator lieferten beide vorkonfigurierten Server Status und Spielerzahlen über HTTPS. Der Discovery-Test erhielt zwei Antworten auf eine Suchanfrage. |
+| Zwei Welten gleichzeitig | Mit der Android-App v1.4 auf einem Xiaomi-Handy waren Creative und Survival in Minecraft für Windows sichtbar. Die Anzeige beider Welten auf einer echten Switch ist noch offen. |
 | Weitere Geräte | Ein vollständiger Beitritt über die Android-App, der Betrieb mit ausgeschaltetem Display sowie PlayStation und Xbox sind noch nicht auf echten Geräten bestätigt. |
 
 Beide Implementierungen unterstützen **2225** (26.60) und **2259** (26.70 und der getestete 26.71-Build). Client und Server müssen dasselbe unterstützte Spielprotokoll sprechen. Entscheidend ist das Feld `protocol` in der Serverantwort. Der Proxy übersetzt keine Spielversionen.
