@@ -1,0 +1,82 @@
+name: Android Release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          gradle-version: '8.13'
+      - name: Test Bedrock and NetherNet protocols
+        working-directory: src/app
+        run: |
+          src=app/src/main/java/de/minecraft/lanproxy
+          javac --release 17 -encoding UTF-8 -d build/check "$src"/domain/*.java "$src"/protocol/*.java tests/ProtocolTest.java
+          java -ea -cp build/check ProtocolTest
+      - name: Build unsigned release
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p src/app :app:assembleRelease --no-daemon
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: unsigned-apk
+          path: src/app/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: unsigned-apk
+      - name: Check release version
+        run: |
+          sdkmanager 'build-tools;35.0.0'
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 1
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app-release-unsigned.apk > manifest.txt
+          grep -F "package: name='de.minecraft.lanproxy' " manifest.txt | grep -F "versionName='${GITHUB_REF_NAME#v}'"
+      - name: Sign and verify APK
+        env:
+          KEYSTORE: ${{ secrets.LANPROXY_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.LANPROXY_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/lanproxy.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          apk="Minecraft-LAN-Proxy-$GITHUB_REF_NAME.apk"
+          "$signer" sign --ks "$key" --ks-key-alias lanproxy --ks-pass env:STORE_PASSWORD --out "$apk" app-release-unsigned.apk
+          "$signer" verify --verbose --print-certs "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="Minecraft-LAN-Proxy-$GITHUB_REF_NAME.apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Minecraft LAN Proxy $GITHUB_REF_NAME" \
+            --notes "Android ab Version 8. Lade die APK unter Assets herunter. Beim Wechsel von einer Debug-APK zuerst die bisherige App deinstallieren. Dabei gehen lokal gespeicherte Server verloren. Sichere eigene Einträge vorher."
