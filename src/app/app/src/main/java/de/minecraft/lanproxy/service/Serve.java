@@ -14,6 +14,7 @@ import android.os.PowerManager;
 import de.minecraft.lanproxy.MainActivity;
 import de.minecraft.lanproxy.ServerStore;
 import de.minecraft.lanproxy.network.NetherNetService;
+import de.minecraft.lanproxy.protocol.LanDiagnostics;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +29,11 @@ public final class Serve extends Service {
     private static final String CHANNEL_ID = "lan-proxy";
     private static final int NOTIFICATION_ID = 7551;
     private static volatile boolean active;
+    private static volatile LanDiagnostics diagnostics = new LanDiagnostics();
+
+    public static LanDiagnostics diagnostics() {
+        return diagnostics;
+    }
 
     private final ExecutorService startupExecutor =
             Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "lan-proxy-startup"));
@@ -66,6 +72,7 @@ public final class Serve extends Service {
             return START_NOT_STICKY;
         }
         lastMessage = "Prüfe Server …";
+        diagnostics = new LanDiagnostics();
         active = true;
         try {
             acquireNetworkLocks();
@@ -79,6 +86,7 @@ public final class Serve extends Service {
         NetherNetService service = new NetherNetService(
                 this,
                 selected,
+                diagnostics,
                 new NetherNetService.Listener() {
                     @Override
                     public void onStatus(String message) {

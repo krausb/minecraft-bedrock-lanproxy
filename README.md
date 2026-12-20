@@ -24,7 +24,7 @@ Der Android-Dienst läuft mit einer Benachrichtigung im Vordergrund. Du kannst d
 
 ## Was ist getestet?
 
-Stand 20. Dezember 2026 · [Release v1.3](https://github.com/krausb/minecraft-bedrock-lanproxy/releases/tag/v1.3)
+Stand 20. Dezember 2026 · [Release v1.4](https://github.com/krausb/minecraft-bedrock-lanproxy/releases/tag/v1.4)
 
 | Kombination | Nachweis |
 | --- | --- |
@@ -176,6 +176,8 @@ Die Android-App beantwortet eine Suche auf einem gemeinsamen UDP-Socket. Jede ve
 Beide Implementierungen verarbeiten klassische Meldungen sowie Reliable-Nachrichten mit Bestätigung und Wiederholung. Für 2259 enthalten `NetworkSettings` und `Transfer` jeweils ein zusätzliches Nullbyte. Nach der lokalen Initialisierung (Paket 113) übergibt der Proxy das Transferpaket (85) an den Datenkanal. Der Client bekommt darin Host und Port, kein URL-Schema. Die Details stehen im [Paketformat](protokoll/nethernet.md).
 
 ## Fehlersuche
+
+Ab v1.4 zeigt **Netzwerkdiagnose** die WLAN-Adressen des Handys, den lokalen UDP-Listener, Zähler und die letzte Suchanfrage. Öffne die Diagnose, tippe auf **Zurücksetzen** und öffne dann nur auf dem zu prüfenden Gerät die LAN-Liste. Bei zwei aktiven Welten sollte eine gültige Suche zwei Antworten auslösen. [Direktvergleich mit der Python-Probe](src/app/README.md#netzwerkdiagnose)
 
 **Der entscheidende Nachweis ist der Beitritt auf dem Zielserver.** Ein grüner Status belegt die Metadatenabfrage des Proxys. Ein Transfer-Log belegt die lokale Übergabe des Pakets. Der lokale Kanal darf sich danach schließen.
 

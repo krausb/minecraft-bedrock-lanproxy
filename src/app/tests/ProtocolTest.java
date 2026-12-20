@@ -9,6 +9,29 @@ public class ProtocolTest {
     static byte[] hex(String s) { return HexFormat.of().parseHex(s); }
 
     public static void main(String[] args) {
+        LanDiagnostics diagnostics = new LanDiagnostics();
+        var peer = new java.net.InetSocketAddress("192.0.2.1", 7551);
+        diagnostics.listening(2);
+        diagnostics.received();
+        diagnostics.rejected();
+        diagnostics.received();
+        diagnostics.requested(peer);
+        diagnostics.replied();
+        diagnostics.replied();
+        diagnostics.connecting(peer, "Creative");
+        var stats = diagnostics.snapshot();
+        assert stats.listening() && stats.worlds() == 2;
+        assert stats.packets() == 2 && stats.requests() == 1 && stats.invalid() == 1;
+        assert stats.replies() == 2 && stats.attempts() == 1 && stats.failures() == 0;
+        assert stats.lastRequest().endsWith("192.0.2.1:7551");
+        for (int i = 0; i < 20; i++) diagnostics.failed();
+        assert diagnostics.snapshot().history().lines().count() == 12;
+        diagnostics.reset();
+        assert diagnostics.snapshot().listening() && diagnostics.snapshot().history().isEmpty();
+        assert diagnostics.snapshot().requests() == 0 && diagnostics.snapshot().failures() == 0;
+        diagnostics.stopped();
+        assert !diagnostics.snapshot().listening() && diagnostics.snapshot().worlds() == 0;
+        System.out.println("OK: Discovery counters, recent events, reset and stop");
         LanWorlds worlds = new LanWorlds();
         for (String name : List.of("Creative", "Survival")) {
             worlds.add(new ServerConfig(name, ServerAddress.parse(name.toLowerCase(Locale.ROOT) + ".test:443"), true, true),

@@ -8,6 +8,7 @@ import de.minecraft.lanproxy.protocol.DiscoveryCodec;
 import de.minecraft.lanproxy.protocol.NetherNetPacket;
 import de.minecraft.lanproxy.protocol.NetherNetSignal;
 import de.minecraft.lanproxy.protocol.LanWorlds;
+import de.minecraft.lanproxy.protocol.LanDiagnostics;
 import java.util.List;
 import de.minecraft.lanproxy.protocol.ReliableSignal;
 import java.util.LinkedHashMap;
@@ -46,8 +47,10 @@ public final class NetherNetService implements AutoCloseable {
     private final long nonce = new SecureRandom().nextLong();
     private final AtomicLong sequence = new AtomicLong();
     private final LanWorlds worlds = new LanWorlds();
+    private final LanDiagnostics diagnostics;
 
-    public NetherNetService(Context context, List<ServerConfig> configs, Listener listener) {
+    public NetherNetService(Context context, List<ServerConfig> configs, LanDiagnostics diagnostics, Listener listener) {
+        this.diagnostics = diagnostics;
         this.context = context.getApplicationContext();
         this.configs = configs;
         this.listener = listener;
@@ -93,7 +96,8 @@ public final class NetherNetService implements AutoCloseable {
             }
             webRtc = createdWebRtc;
             udp = createdUdp;
-            listener.onStatus("Im LAN sichtbar: " + String.join(", ", ready)
+            diagnostics.listening(worlds.all().size());
+            listener.onStatus("Bereit für LAN-Anfragen: " + String.join(", ", ready)
                     + (failed.isEmpty() ? "" : "\nÜbersprungen: " + String.join(", ", failed)));
             receiver.execute(() -> receiveLoop(createdUdp, templates));
         }
@@ -103,6 +107,7 @@ public final class NetherNetService implements AutoCloseable {
         while (!closed.get()) {
             try {
                 UdpService.Datagram datagram = udpSocket.receive();
+                diagnostics.received();
                 handleDatagram(datagram, templates);
             } catch (IOException exception) {
                 if (!closed.get()) {
@@ -118,6 +123,7 @@ public final class NetherNetService implements AutoCloseable {
         try {
             packet = DiscoveryCodec.decode(datagram.data());
         } catch (IllegalArgumentException exception) {
+            diagnostics.rejected();
             return;
         }
         if (worlds.find(packet.sender()) != null) {
@@ -125,7 +131,12 @@ public final class NetherNetService implements AutoCloseable {
         }
         if (packet.type() == NetherNetPacket.REQUEST) {
             if (packet.body().length == 0) {
-                for (LanWorlds.World world : worlds.all()) send(datagram.peer(), world.response());
+                diagnostics.requested(datagram.peer());
+                for (LanWorlds.World world : worlds.all()) {
+                    if (send(datagram.peer(), world.response())) diagnostics.replied();
+                }
+            } else {
+                diagnostics.rejected();
             }
         } else if (packet.type() == NetherNetPacket.MESSAGE) {
             byte[] body = packet.body();
@@ -188,6 +199,7 @@ public final class NetherNetService implements AutoCloseable {
             return;
         }
 
+        diagnostics.connecting(peer, world.config().name());
         String offer = signal.data();
         WebRtcSession session = webRtc.open(
                 signal.connectionId(),
@@ -242,14 +254,17 @@ public final class NetherNetService implements AutoCloseable {
                 NetherNetPacket.MESSAGE, networkId, NetherNetSignal.encode(recipient, signal)));
     }
 
-    private void send(InetSocketAddress peer, byte[] packet) {
+    private boolean send(InetSocketAddress peer, byte[] packet) {
         try {
             udp.send(packet, peer);
+            return true;
         } catch (IOException exception) {
             if (!closed.get()) {
+                diagnostics.failed();
                 listener.onError("UDP-Antwort an " + peer + " fehlgeschlagen: "
                         + exception.getMessage());
             }
+            return false;
         }
     }
 
@@ -300,6 +315,7 @@ public final class NetherNetService implements AutoCloseable {
         synchronized (this) {
             if (udp != null) {
                 udp.close();
+                diagnostics.stopped();
             }
             for (WebRtcSession session : new ArrayList<>(sessions.values())) {
                 session.close();

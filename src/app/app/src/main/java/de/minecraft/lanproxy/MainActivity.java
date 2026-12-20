@@ -7,6 +7,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
@@ -29,6 +30,18 @@ public final class MainActivity extends Activity {
     private LinearLayout cards;
     private Button action;
     private TextView status;
+    private Button diagnostics;
+    private AlertDialog diagnosticsDialog;
+    private final Runnable refreshDiagnostics = new Runnable() {
+        @Override public void run() {
+            var snapshot = Serve.diagnostics().snapshot();
+            String caption = snapshot.listening()
+                    ? "Netzwerkdiagnose   ·   " + snapshot.requests() + " Anfragen"
+                    : "Netzwerkdiagnose";
+            if (!caption.contentEquals(diagnostics.getText())) diagnostics.setText(caption);
+            diagnostics.postDelayed(this, 1000);
+        }
+    };
     private boolean running;
     private volatile int generation;
 
@@ -58,6 +71,10 @@ public final class MainActivity extends Activity {
         cards = column();
         scroll.addView(cards);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        diagnostics = button("Netzwerkdiagnose", PANEL, v -> {
+            diagnosticsDialog = DiagnosticsDialog.open(this);
+        });
+        root.addView(diagnostics, new LinearLayout.LayoutParams(-1, dp(48)));
         status = label("", 14, MUTED, false);
         status.setMaxLines(4);
         status.setPadding(0, dp(8), 0, dp(8));
@@ -81,7 +98,15 @@ public final class MainActivity extends Activity {
     private LinearLayout brandFooter() {
         LinearLayout footer = row();
         footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, dp(14), 0, dp(2));
+        footer.setMinimumHeight(dp(48));
+        footer.setContentDescription("powered by archnovation.dev – Website öffnen");
+        footer.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://archnovation.dev")));
+            } catch (ActivityNotFoundException noBrowser) {
+                Toast.makeText(this, "Kein Browser für https://archnovation.dev gefunden", Toast.LENGTH_LONG).show();
+            }
+        });
         footer.addView(label("powered by", 12, MUTED, false));
         ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.archnovation_mark);
@@ -105,9 +130,15 @@ public final class MainActivity extends Activity {
         running = Serve.isActive();
         render();
         update(running, Serve.lastMessage);
+        refreshDiagnostics.run();
     }
 
     @Override protected void onStop() {
+        diagnostics.removeCallbacks(refreshDiagnostics);
+        if (diagnosticsDialog != null) {
+            diagnosticsDialog.dismiss();
+            diagnosticsDialog = null;
+        }
         unregisterReceiver(receiver);
         generation++;
         super.onStop();
