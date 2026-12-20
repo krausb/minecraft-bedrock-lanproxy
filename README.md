@@ -24,7 +24,7 @@ Der Android-Dienst läuft mit einer Benachrichtigung im Vordergrund. Du kannst d
 
 ## Was ist getestet?
 
-Stand 20. Dezember 2026 · [Release v1.2](https://github.com/krausb/minecraft-bedrock-lanproxy/releases/tag/v1.2)
+Stand 20. Dezember 2026 · [Release v1.3](https://github.com/krausb/minecraft-bedrock-lanproxy/releases/tag/v1.3)
 
 | Kombination | Nachweis |
 | --- | --- |

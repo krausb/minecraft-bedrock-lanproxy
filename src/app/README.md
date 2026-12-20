@@ -25,11 +25,11 @@ Die APK liegt danach unter `src\app\app\build\outputs\apk\debug\app-debug.apk`.
 
 Die installierbare APK und ihre SHA-256-Prüfsumme stehen unter [Releases](https://github.com/krausb/minecraft-bedrock-lanproxy/releases). Beim Umstieg von der Debug-APK eigene Serverdaten vorher notieren. Android verlangt wegen der anderen Signatur eine Deinstallation, die lokale Einstellungen löscht.
 
-Für eine neue Version in `src/app/app/build.gradle` den `versionCode` erhöhen und den `versionName` setzen. Nach dem Commit auf `main` einen passenden Tag pushen, beispielsweise für Version 1.3
+Für eine neue Version in `src/app/app/build.gradle` den `versionCode` erhöhen und den `versionName` setzen. Nach dem Commit auf `main` einen passenden Tag pushen, beispielsweise für Version 1.4
 
 ```powershell
-git tag -a v1.3 -m "Minecraft LAN Proxy 1.3"
-git push origin v1.3
+git tag -a v1.4 -m "Minecraft LAN Proxy 1.4"
+git push origin v1.4
 ```
 
 Der Workflow prüft die Protokolle und gleicht den Tag mit der APK-Version ab. Der separate Veröffentlichungsjob benötigt die Repository-Secrets `LANPROXY_KEYSTORE_BASE64` (PKCS12 mit Alias `lanproxy`) und `LANPROXY_KEYSTORE_PASSWORD`. Für alle Updates denselben Schlüssel verwenden und außerhalb des Repositories sichern.
