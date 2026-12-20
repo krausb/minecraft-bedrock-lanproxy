@@ -1,6 +1,6 @@
 # Python-Prototyp für NetherNet im LAN
 
-Der Prototyp beantwortet NetherNet-Suchpakete auf UDP 7551. Beim Auswählen des LAN-Eintrags beantwortet er `CONNECTREQUEST` mit `CONNECTRESPONSE` und verhandelt mit aiortc einen lokalen WebRTC-Datenkanal. Mit `--server` führt er anschließend eine minimale Bedrock-Sitzung für Protokoll 2225 (26.60) oder 2259 (26.70) aus und sendet Paket 85 mit dem konfigurierten Ziel. Danach baut das Tablet eine eigene Verbindung zum Bedrock-Server auf. Der Mock-Modus eignet sich für Discovery und WebRTC-Tests.
+Der Prototyp beantwortet NetherNet-Suchpakete auf UDP 7551. Beim Auswählen des LAN-Eintrags beantwortet er `CONNECTREQUEST` mit `CONNECTRESPONSE` und verhandelt mit aiortc einen lokalen WebRTC-Datenkanal. Mit `--server` führt er anschließend eine minimale Bedrock-Sitzung für Protokoll 2225 (26.60) oder 2259 (26.70) aus und sendet Paket 85 mit dem konfigurierten Ziel. Danach baut die Konsole eine eigene Verbindung zum Bedrock-Server auf. Der Mock-Modus eignet sich für Discovery und WebRTC-Tests.
 
 ## Start unter Windows
 
@@ -11,7 +11,7 @@ python -m pip install --target .\src\prototype\.deps -r .\src\prototype\requirem
 .\src\prototype\lan-prototype.ps1 serve --name "Minecraft LAN Test"
 ```
 
-PlayStation und Rechner ins gleiche Heimnetz bringen und in Minecraft nach LAN-Spielen suchen. Der Standardwert für `--version` ist `1.26.60`, für `--protocol` ist es `2225`. Wenn du einen anderen Build testest, gib dessen Version und Protokollnummer an. Das prüft zunächst, ob der Eintrag angezeigt wird und ein Beitrittsversuch im Terminal ankommt. Falls der Rechner keine Anfrage sieht, kontrolliere die Windows-Firewall für UDP 7551 im privaten Netzwerk und prüfe, ob Broadcast zwischen den Geräten zugelassen ist. Mit Strg+C beendest du den Listener.
+Konsole und Rechner ins gleiche Heimnetz bringen und in Minecraft nach LAN-Spielen suchen. Der Standardwert für `--version` ist `1.26.60`, für `--protocol` ist es `2225`. Wenn du einen anderen Build testest, gib dessen Version und Protokollnummer an. Das prüft zunächst, ob der Eintrag angezeigt wird und ein Beitrittsversuch im Terminal ankommt. Falls der Rechner keine Anfrage sieht, kontrolliere die Windows-Firewall für UDP 7551 im privaten Netzwerk und prüfe, ob Broadcast zwischen den Geräten zugelassen ist. Mit Strg+C beendest du den Listener.
 
 ## Mock oder eigener Bedrock-Server
 
@@ -25,15 +25,15 @@ bash src/prototype/lan-prototype.sh serve --mock --name "Minecraft LAN Test"
 bash src/prototype/lan-prototype.sh serve --server 192.168.178.50:19132
 ```
 
-Ohne Modusoption startet der Mock. `--name`, `--version` und `--protocol` gelten für diesen Modus. Mit `--server` liest das Modul [server.py](server.py) beim Start den Namen, die Version, den Weltnamen, die Spielerzahlen und den Spielmodus per HTTP von `GET /v1/join`. Ohne Portangabe verwendet es TCP 19132. `--port` steuert separat den lokalen UDP-Listener, standardmäßig 7551. Ist der Zielserver unerreichbar oder liefert er keine gültigen Metadaten, endet der Start mit einer Fehlermeldung. Die LAN-Karte verwendet den Stand vom Start des Prototyps. [Mojangs Beschreibung der Statusabfrage](https://mojang.github.io/bedrock-protocol-docs/guides/nether-net-onboarding-guide/#capability-check-and-server-info)
+Ohne Modusoption startet der Mock. `--name`, `--version` und `--protocol` gelten für diesen Modus. Mit `--server` liest das Modul [server.py](server.py) beim Start den Namen, die Version, den Weltnamen, die Spielerzahlen und den Spielmodus über `GET /v1/join`. Auf Port 443 nutzt der Proxy HTTPS mit Zertifikatsprüfung, sonst HTTP. Ohne Portangabe verwendet er TCP 19132. Für den [getesteten Switch-Zugang](../../README.md#eigenen-server-einrichten) den eigenen DNS-Namen mit `:443` als Ziel verwenden. `--port` steuert separat den lokalen UDP-Listener, standardmäßig 7551. Ist der Zielserver unerreichbar oder liefert er keine gültigen Metadaten, endet der Start mit einer Fehlermeldung. Die LAN-Karte verwendet den Stand vom Start des Prototyps. [Mojangs Beschreibung der Statusabfrage](https://mojang.github.io/bedrock-protocol-docs/guides/nether-net-onboarding-guide/#capability-check-and-server-info)
 
-## Test ohne Konsole
+## Verbindungsablauf prüfen
 
-Bei einem Beitritt vom Tablet zeigt das Server-Log die Schritte
+Bei einem Beitritt von der Konsole zeigt das Proxy-Log die Schritte
 `CONNECTREQUEST`, `CONNECTRESPONSE`, `WebRTC … connected` und
 `Datenkanal offen`. Im Servermodus mit Protokoll 2225 oder 2259 folgen die verarbeiteten
-Bedrock-Paketnummern und schließlich `Bedrock-Transfer an Client gesendet`.
-Der erfolgreiche Beitritt zur Zielwelt lässt sich auf dem Tablet oder im Log
+Bedrock-Paketnummern und schließlich `Transfer an lokalen Datenkanal übergeben`.
+Der erfolgreiche Beitritt zur Zielwelt lässt sich auf der Konsole oder im Log
 des Bedrock-Servers prüfen. Im Mock-Modus erscheint die Größe des ersten
 Datenpakets.
 Der WebRTC-Test verwendet zusätzlich zu UDP 7551 dynamische lokale UDP-Ports.
@@ -76,7 +76,7 @@ In einem zweiten Terminal kannst du eine Anfrage gezielt an den bereits gestarte
 ```powershell
 $env:PYTHONPATH = (Resolve-Path .\src).Path + [IO.Path]::PathSeparator + (Resolve-Path .\src\prototype\.deps).Path
 python .\src\prototype\lan_prototype.py probe --host 127.0.0.1
-python .\src\prototype\lan_prototype.py transfer-hex 192.168.178.50 19132
+python .\src\prototype\lan_prototype.py transfer-hex mc.example.org 443 --protocol 2259
 ```
 
 Ohne `--host` sendet `probe` an den IPv4-Broadcast im LAN. Der erste Treffer wird mit Absender, Netzwerk-ID und ServerData-Hex angezeigt. Mit `--port` können beide Befehle für lokale Tests einen anderen Port verwenden. [Paketschema](../../protokoll/nethernet.md)

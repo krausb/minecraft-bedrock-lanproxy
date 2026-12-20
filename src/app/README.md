@@ -36,10 +36,10 @@ Der Workflow prüft die Protokolle und gleicht den Tag mit der APK-Version ab. D
 
 ## Separater PowerShell-Modus
 
-Der unveränderte Python-Prototyp bleibt als Desktop-Startweg verfügbar. Aus dem Projektstamm:
+Der [Python-Prototyp](../prototype/README.md) kann auch ohne Handy einen Server veröffentlichen. Ersetze den Beispielnamen durch deinen HTTPS-Host und starte im Projektstamm:
 
 ```powershell
-.\src\lan-prototype.ps1 serve --server 95.111.243.170:19132
+.\src\lan-prototype.ps1 serve --server mc.example.org:443
 ```
 
 Der Wrapper leitet Argumente an `src\prototype\lan-prototype.ps1` weiter. Android startet diesen Windows-Befehl nicht; beide Startwege führen unabhängig denselben NetherNet-Ablauf aus.

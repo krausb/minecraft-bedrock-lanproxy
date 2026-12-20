@@ -13,7 +13,7 @@ npm.cmd --prefix .\tools\md-to-pdf ci
 ## Konvertierung
 
 ```powershell
-node .\tools\md-to-pdf\convert.mjs ".\Minecraft-LAN-Proxy-Konzept.md"
+node .\tools\md-to-pdf\convert.mjs ".\README.md"
 ```
 
 Das PDF entsteht neben der Markdown-Datei. Mit `--output "Pfad\Datei.pdf"` lässt sich ein anderer Speicherort wählen. Der Zielordner muss existieren. Mit `--force` kann eine vorhandene PDF überschrieben werden.
