@@ -16,6 +16,19 @@ public final class BedrockSession {
     public static boolean supports(int protocol) {
         return protocol == 2225 || protocol == 2259;
     }
+
+    public static final class VersionMismatch extends IllegalArgumentException {
+        public VersionMismatch(int client, int server) {
+            super("Client-Protokoll " + client + " passt nicht zum Server-Protokoll " + server
+                    + ". " + (client < server ? "Minecraft auf dem Client aktualisieren."
+                    : "Serverversion prüfen und gegebenenfalls aktualisieren."));
+        }
+    }
+
+    public static String serverWarning(int protocol) {
+        return "Die App unterstützt Server-Protokoll " + protocol
+                + " nicht. Unterstützt sind 2225 und 2259. App-Update prüfen.";
+    }
     private static final int MAX_BATCH = 4 << 20;
     private static final int COMPRESSION_THRESHOLD = 256;
 
@@ -74,11 +87,10 @@ public final class BedrockSession {
 
     private void reply(int packetId, byte[] payload) {
         if (packetId == 193) {
-            if (payload.length != 4
-                    || ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN).getInt() != protocol) {
-                throw new IllegalArgumentException(
-                        "Bedrock-Handshake unterstützt Spielprotokoll " + protocol);
-            }
+            if (payload.length != 4) throw new IllegalArgumentException("Ungültige Protokollangabe");
+            int client = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN).getInt();
+            if (client <= 0) throw new IllegalArgumentException("Ungültige Protokollnummer");
+            if (client != protocol) throw new VersionMismatch(client, protocol);
             sendFrames(new BedrockPacket(143, littleEndianSettings()));
             compressed = true;
             expected = 1;

@@ -223,6 +223,10 @@ public final class WebRtcSession implements AutoCloseable {
                 boolean wasTransferred = bedrock.transferred();
                 try {
                     bedrock.receive(message);
+                } catch (BedrockSession.VersionMismatch mismatch) {
+                    listener.onVersionMismatch(mismatch.getMessage());
+                    close();
+                    return;
                 } catch (RuntimeException exception) {
                     listener.onStatus("Bedrock-Sitzung abgebrochen: " + exception.getMessage());
                     close();

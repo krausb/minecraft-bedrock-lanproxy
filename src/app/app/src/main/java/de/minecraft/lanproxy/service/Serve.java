@@ -15,8 +15,12 @@ import de.minecraft.lanproxy.MainActivity;
 import de.minecraft.lanproxy.ServerStore;
 import de.minecraft.lanproxy.network.NetherNetService;
 import de.minecraft.lanproxy.protocol.LanDiagnostics;
+import de.minecraft.lanproxy.protocol.VersionWarnings;
+import de.minecraft.lanproxy.domain.ServerConfig;
+import de.minecraft.lanproxy.domain.ServerStatus;
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 
 public final class Serve extends Service {
@@ -30,13 +34,35 @@ public final class Serve extends Service {
     private static final int NOTIFICATION_ID = 7551;
     private static volatile boolean active;
     private static volatile LanDiagnostics diagnostics = new LanDiagnostics();
+    private static volatile VersionWarnings warnings = new VersionWarnings();
+    private static final String WARNING_CHANNEL = "version-warnings";
+    private static final int WARNING_ID = 7552;
+    private static volatile NetherNetService runningProxy;
+
+    public static String warningText() { return warnings.text(); }
+
+    public static boolean canAcknowledge() {
+        return warnings.hasClientWarning() || (!active && !warningText().isEmpty());
+    }
+
+    public static void observe(ServerConfig profile, ServerStatus status) {
+        NetherNetService proxy = runningProxy;
+        if (proxy != null) proxy.observe(profile, status);
+    }
+
+    public static void acknowledge(Context context, String displayed) {
+        if (!displayed.equals(warningText())) return;
+        warnings.client("");
+        if (!active) warnings = new VersionWarnings();
+        showWarning(context);
+    }
 
     public static LanDiagnostics diagnostics() {
         return diagnostics;
     }
 
-    private final ExecutorService startupExecutor =
-            Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "lan-proxy-startup"));
+    private final ScheduledExecutorService startupExecutor =
+            Executors.newSingleThreadScheduledExecutor(runnable -> new Thread(runnable, "lan-proxy-startup"));
     private volatile NetherNetService netherNetService;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -72,6 +98,8 @@ public final class Serve extends Service {
             return START_NOT_STICKY;
         }
         lastMessage = "Prüfe Server …";
+        warnings = new VersionWarnings();
+        getSystemService(NotificationManager.class).cancel(WARNING_ID);
         diagnostics = new LanDiagnostics();
         active = true;
         try {
@@ -89,6 +117,21 @@ public final class Serve extends Service {
                 diagnostics,
                 new NetherNetService.Listener() {
                     @Override
+                    public void onCompatibility(String name, String warning) {
+                        if (!active || netherNetService == null) return;
+                        String previous = warningText();
+                        warnings.server(name, warning);
+                        if (!previous.equals(warningText())) showWarning(Serve.this);
+                    }
+
+                    @Override
+                    public void onClientWarning(String warning) {
+                        if (!active || netherNetService == null) return;
+                        warnings.client(warning);
+                        showWarning(Serve.this);
+                    }
+
+                    @Override
                     public void onStatus(String message) {
                         publishStatus(message);
                     }
@@ -100,6 +143,7 @@ public final class Serve extends Service {
                     }
                 });
         netherNetService = service;
+        runningProxy = service;
         startupExecutor.execute(() -> startServer(service, startId));
         return START_NOT_STICKY;
     }
@@ -111,6 +155,9 @@ public final class Serve extends Service {
     private void startServer(NetherNetService service, int startId) {
         try {
             service.start();
+            if (netherNetService == service) {
+                startupExecutor.scheduleWithFixedDelay(service::checkVersions, 60, 60, TimeUnit.SECONDS);
+            }
         } catch (IOException | RuntimeException exception) {
             if (service != netherNetService) return;
             publishError(exception.getMessage() == null
@@ -134,6 +181,27 @@ public final class Serve extends Service {
         multicastLock = wifiManager.createMulticastLock("MinecraftLanProxy:discovery");
         multicastLock.setReferenceCounted(false);
         multicastLock.acquire();
+    }
+
+    private static void showWarning(Context context) {
+        String text = warningText();
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (text.isEmpty()) {
+            manager.cancel(WARNING_ID);
+        } else {
+            PendingIntent open = PendingIntent.getActivity(context, 2,
+                    new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            manager.notify(WARNING_ID, new Notification.Builder(context, WARNING_CHANNEL)
+                    .setSmallIcon(android.R.drawable.stat_sys_warning)
+                    .setContentTitle("Minecraft LAN Proxy · Versionswarnung")
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setOnlyAlertOnce(true)
+                    .setAutoCancel(true)
+                    .setContentIntent(open).build());
+        }
+        context.sendBroadcast(new Intent(ACTION_STATUS).setPackage(context.getPackageName()));
     }
 
     private void publishStatus(String message) {
@@ -180,11 +248,15 @@ public final class Serve extends Service {
                     "Minecraft LAN Proxy",
                     NotificationManager.IMPORTANCE_LOW);
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
+            getSystemService(NotificationManager.class).createNotificationChannel(
+                    new NotificationChannel(WARNING_CHANNEL, "Versionswarnungen",
+                            NotificationManager.IMPORTANCE_HIGH));
         }
     }
 
     @Override
     public void onDestroy() {
+        runningProxy = null;
         if (netherNetService != null) {
             netherNetService.close();
             netherNetService = null;

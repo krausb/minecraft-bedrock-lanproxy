@@ -50,6 +50,44 @@ public class ProtocolTest {
             assert target.config().address().host().equals(world.config().name().toLowerCase(Locale.ROOT) + ".test");
         }
         System.out.println("OK: Two worlds, separate IDs, display names and transfer targets");
+        var first = worlds.all().iterator().next();
+        long firstId = DiscoveryCodec.decode(first.response()).sender();
+        var supported = new ServerStatus("Test", "1.26.71", 2259, "Test", 0, 10, 1);
+        assert !worlds.update(first.config(), supported);
+        assert worlds.find(firstId) == first;
+        var unknown = new ServerStatus("Test", "future", 9999, "Test", 0, 10, 1);
+        assert worlds.update(first.config(), unknown);
+        assert worlds.find(firstId) == null && worlds.all().size() == 1;
+        assert !worlds.update(first.config(), unknown);
+        assert worlds.update(first.config(), supported) && worlds.all().size() == 2;
+        var warnings = new VersionWarnings();
+        warnings.server("Testwelt", BedrockSession.serverWarning(9999));
+        for (String id : List.of("08b1", "270f")) {
+            BedrockSession mismatch = new BedrockSession(first.config().address(), 2259,
+                    Map.of(), data -> { throw new AssertionError("Unexpected server response"); });
+            try {
+                mismatch.receive(hex("0006c1010000" + id));
+                throw new AssertionError("Missing version warning");
+            } catch (BedrockSession.VersionMismatch e) {
+                assert e.getMessage().contains(Integer.toString(Integer.parseInt(id, 16)));
+                assert e.getMessage().contains("2259");
+                warnings.client("Creative · " + e.getMessage());
+            }
+            assert !mismatch.transferred();
+        }
+        assert warnings.text().contains("Creative") && warnings.text().contains("Testwelt");
+        warnings.client("");
+        assert !warnings.hasClientWarning() && warnings.text().contains("9999");
+        warnings.server("Testwelt", null);
+        assert warnings.text().isEmpty();
+        try {
+            new BedrockSession(first.config().address(), 2259, Map.of(), data -> {})
+                    .receive(hex("0003c10100"));
+            throw new AssertionError("Malformed packet accepted");
+        } catch (IllegalArgumentException e) {
+            assert !(e instanceof BedrockSession.VersionMismatch);
+        }
+        System.out.println("OK: Version warnings, malformed packet, isolation and recovery");
         // Generated with the Python proxy's encode_reliable and encode_acknowledgement.
         byte[] request = hex("fae67c4ad5422ef33d839670a017d021b2dcc426e0e853df750c3f211b6cb1a374452060107f839ebc1842dfc6c434d515b9f4cd318654227965c09492a34d419c89b3310b7bf1674de1ec0468fee330b5f314c8a1fc6f3a22c63d8f8057724b24cd9efd48348d302e56c7b1912bea51c3064b88e3c519abe06c18f4014423db295507bfa049309579f18595f49f3ae7");
         assert Arrays.equals(request, ReliableSignal.encode(42,43,44,45,"CONNECTREQUEST 9 test"));

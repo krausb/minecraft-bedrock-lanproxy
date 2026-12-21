@@ -52,6 +52,8 @@ public final class WebRtcService implements AutoCloseable {
 
         void onStatus(String message);
 
+        void onVersionMismatch(String message);
+
         void onClosed(WebRtcSession session);
 
     }

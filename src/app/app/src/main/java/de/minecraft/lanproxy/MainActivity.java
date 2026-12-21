@@ -30,6 +30,8 @@ public final class MainActivity extends Activity {
     private LinearLayout cards;
     private Button action;
     private TextView status;
+    private TextView warning;
+    private AlertDialog statusDialog;
     private Button diagnostics;
     private AlertDialog diagnosticsDialog;
     private final Runnable refreshDiagnostics = new Runnable() {
@@ -43,6 +45,7 @@ public final class MainActivity extends Activity {
         }
     };
     private boolean running;
+    private String previousWarnings = "";
     private volatile int generation;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -75,11 +78,18 @@ public final class MainActivity extends Activity {
             diagnosticsDialog = DiagnosticsDialog.open(this);
         });
         root.addView(diagnostics, new LinearLayout.LayoutParams(-1, dp(48)));
+        warning = label("", 14, WARN, true);
+        warning.setMaxLines(3);
+        warning.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        warning.setBackground(surface(0xff40291e));
+        warning.setPadding(dp(12), dp(10), dp(12), dp(10));
+        warning.setVisibility(View.GONE);
+        warning.setOnClickListener(v -> showProxyStatus());
+        root.addView(warning, spaced());
         status = label("", 14, MUTED, false);
         status.setMaxLines(4);
         status.setPadding(0, dp(8), 0, dp(8));
-        status.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Proxy-Status")
-                .setMessage(status.getText()).setPositiveButton("OK", null).show());
+        status.setOnClickListener(v -> showProxyStatus());
         root.addView(status);
         action = button("", GREEN, v -> {
             if (running) {
@@ -134,6 +144,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        if (statusDialog != null) statusDialog.dismiss();
         diagnostics.removeCallbacks(refreshDiagnostics);
         if (diagnosticsDialog != null) {
             diagnosticsDialog.dismiss();
@@ -167,13 +178,37 @@ public final class MainActivity extends Activity {
     }
 
     private void update(boolean active, String message) {
-        if (running != active) {
+        String text = Serve.warningText();
+        if (running != active || !previousWarnings.equals(text)) {
             running = active;
+            previousWarnings = text;
             render();
         }
         status.setText(message);
         status.setTextColor(message.startsWith("Fehler") ? WARN : MUTED);
+        warning.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        warning.setText("⚠ Versionswarnung · Details anzeigen\n" + text);
+        if (statusDialog != null && statusDialog.isShowing()) updateStatusDialog(text);
         updateAction();
+    }
+
+    private void showProxyStatus() {
+        statusDialog = new AlertDialog.Builder(this)
+                .setTitle("Proxy-Status").setMessage(status.getText())
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Bestätigen", null).show();
+        updateStatusDialog(Serve.warningText());
+    }
+
+    private void updateStatusDialog(String text) {
+        statusDialog.setTitle(text.isEmpty() ? "Proxy-Status" : "⚠ Versionswarnung");
+        statusDialog.setMessage(text.isEmpty() ? status.getText() : text + "\n\n" + status.getText());
+        Button acknowledge = statusDialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+        acknowledge.setVisibility(Serve.canAcknowledge() ? View.VISIBLE : View.GONE);
+        acknowledge.setOnClickListener(v -> {
+            Serve.acknowledge(this, text);
+            statusDialog.dismiss();
+        });
     }
 
     private void updateAction() {
@@ -225,9 +260,11 @@ public final class MainActivity extends Activity {
                 if (request != generation) return;
                 try {
                     ServerStatus info = new ServerMetadataClient().read(server);
+                    if (request != generation) return;
+                    if (server.selected()) Serve.observe(server, info);
                     boolean supported = BedrockSession.supports(info.protocol());
                     String line = supported ? "●  Online    " + info.players() + "/" + info.maxPlayers()
-                            + " Spieler    ·    " + info.version() : "Protokoll " + info.protocol() + " nicht unterstützt";
+                            + " Spieler    ·    " + info.version() : "⚠ " + BedrockSession.serverWarning(info.protocol());
                     runOnUiThread(() -> {
                         if (request == generation) {
                             online.setText(line);

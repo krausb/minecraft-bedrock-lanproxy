@@ -27,6 +27,10 @@ public final class LanDiagnostics {
         worlds = 0;
     }
 
+    public synchronized void worldCount(int count) {
+        worlds = count;
+    }
+
     public synchronized void reset() {
         packets = invalid = requests = replies = attempts = failures = 0;
         lastRequest = "Noch keine";

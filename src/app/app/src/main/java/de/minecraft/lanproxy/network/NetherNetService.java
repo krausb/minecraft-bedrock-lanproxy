@@ -64,11 +64,15 @@ public final class NetherNetService implements AutoCloseable {
         ServerMetadataClient client = new ServerMetadataClient();
         List<String> ready = new ArrayList<>();
         List<String> failed = new ArrayList<>();
+        boolean incompatible = false;
         for (ServerConfig config : configs) {
             if (closed.get()) return;
             try {
                 ServerStatus status = client.read(config);
+                if (closed.get()) return;
                 if (!BedrockSession.supports(status.protocol())) {
+                    incompatible = true;
+                    listener.onCompatibility(config.name(), BedrockSession.serverWarning(status.protocol()));
                     failed.add(config.name() + " (Protokoll " + status.protocol() + ")");
                     continue;
                 }
@@ -79,7 +83,9 @@ public final class NetherNetService implements AutoCloseable {
             }
         }
         if (closed.get()) return;
-        if (ready.isEmpty()) throw new IOException("Kein Server verfügbar. " + String.join(", ", failed));
+        if (ready.isEmpty() && !incompatible) {
+            throw new IOException("Kein Server verfügbar. " + String.join(", ", failed));
+        }
         WebRtcService createdWebRtc = new WebRtcService(context);
         UdpService createdUdp;
         try {
@@ -97,9 +103,43 @@ public final class NetherNetService implements AutoCloseable {
             webRtc = createdWebRtc;
             udp = createdUdp;
             diagnostics.listening(worlds.all().size());
-            listener.onStatus("Bereit für LAN-Anfragen: " + String.join(", ", ready)
+            listener.onStatus(ready.isEmpty() ? "Keine kompatible Welt. Versionsprüfung läuft weiter."
+                    : "Bereit für LAN-Anfragen: " + String.join(", ", ready)
                     + (failed.isEmpty() ? "" : "\nÜbersprungen: " + String.join(", ", failed)));
             receiver.execute(() -> receiveLoop(createdUdp, templates));
+        }
+    }
+
+    /** Run on a separate worker, never on the UDP or WebRTC timer thread. */
+    public void checkVersions() {
+        ServerMetadataClient client = new ServerMetadataClient();
+        for (ServerConfig config : configs) {
+            if (closed.get()) return;
+            try {
+                observe(config, client.read(config));
+            } catch (IOException | IllegalArgumentException unavailable) {
+                // A failed request tells us nothing about the remote protocol.
+            }
+        }
+    }
+
+    public synchronized void observe(ServerConfig profile, ServerStatus status) {
+        if (closed.get() || udp == null) return;
+        for (ServerConfig config : configs) {
+            if (!config.name().equals(profile.name())
+                    || !config.address().toString().equals(profile.address().toString())
+                    || config.https() != profile.https()) continue;
+            boolean changed = worlds.update(config, status);
+            listener.onCompatibility(config.name(), BedrockSession.supports(status.protocol())
+                    ? null : BedrockSession.serverWarning(status.protocol()));
+            if (changed) {
+                List<String> ready = new ArrayList<>();
+                for (var world : worlds.all()) ready.add(world.config().name());
+                diagnostics.worldCount(ready.size());
+                listener.onStatus(ready.isEmpty() ? "Keine kompatible Welt. Versionsprüfung läuft weiter."
+                        : "Bereit für LAN-Anfragen: " + String.join(", ", ready));
+            }
+            return;
         }
     }
 
@@ -218,6 +258,13 @@ public final class NetherNetService implements AutoCloseable {
                     }
 
                     @Override
+                    public void onVersionMismatch(String message) {
+                        if (!closed.get() && worlds.find(networkId) == world) {
+                            listener.onClientWarning(world.config().name() + " · " + message);
+                        }
+                    }
+
+                    @Override
                     public void onClosed(WebRtcSession closedSession) {
                         sessions.remove(key, closedSession);
                     }
@@ -329,6 +376,10 @@ public final class NetherNetService implements AutoCloseable {
     }
 
     public interface Listener {
+        void onCompatibility(String name, String warning);
+
+        void onClientWarning(String warning);
+
         void onStatus(String message);
 
         void onError(String message);
